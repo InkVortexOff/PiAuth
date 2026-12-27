@@ -1,0 +1,30 @@
+settings:
+  max-login-attempts: 3
+  min-password-length: 4
+  max-password-length: 32
+  login-timeout-seconds: 60
+  attempt-cooldown-seconds: 5
+  session-duration-minutes: 120
+  kick-message: "Слишком много неудачных попыток!"
+  max-accounts-per-ip: 2
+  # Сколько дней хранить историю попыток входа. Старше — удаляется
+  # ежедневной задачей, иначе таблица растёт бесконечно.
+  login-history-retention-days: 30
+
+messages:
+  prefix: "&6&lPiAuth &8» &r"
+  login-success: "&aВход выполнен успешно!"
+  register-success: "&aРегистрация успешна! Добро пожаловать!"
+  wrong-password: "&cНеверный пароль! Попытка %attempts%/%max%"
+  already-registered: "&cВы уже зарегистрированы!"
+  not-registered: "&cВы не зарегистрированы!"
+  already-logged-in: "&cВы уже авторизованы!"
+  password-mismatch: "&cПароли не совпадают!"
+  password-too-short: "&cПароль должен быть минимум %min% символов!"
+  password-too-long: "&cПароль должен быть максимум %max% символов!"
+  invalid-chars: "&cТолько буквы, цифры и _ !"
+  cooldown: "&cПодождите %seconds% секунд!"
+  timeout: "&cВремя на авторизацию истекло!"
+  player-kicked: "&7Игрок &6%player% &7был кикнут."
+  player-already-playing: "&cИгрок уже играет!"
+  ip-limit: "&cС одного IP разрешено максимум %limit% аккаунта!"

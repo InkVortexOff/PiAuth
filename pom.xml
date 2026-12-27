@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>pi6.f1xal.ru</groupId>
+    <artifactId>PiAuth</artifactId>
+    <version>2.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>PiAuth</name>
+    <description>Authentication plugin for Minecraft</description>
+    <url>pi6.f1xal.ru</url>
+
+    <developers>
+        <developer>
+            <id>f1xal</id>
+            <name>f1xal</name>
+        </developer>
+    </developers>
+
+    <properties>
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- PiLib — общая библиотека Pi-плагинов -->
+        <dependency>
+            <groupId>pi6.f1xal</groupId>
+            <artifactId>pi-lib</artifactId>
+            <version>1.3.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>26.2.build.99-stable</version>
+            <scope>provided</scope>
+            <exclusions>
+                <!--
+                  slf4j-api приходит транзитивно со scope=compile, из-за чего
+                  shade-плагин запекал Logger в наш jar (63 записи org/slf4j/).
+                  ProGuard считал его частью проекта и переименовывал в b, а
+                  getSLF4JLogger() оставался нетронутым — метод родителя
+                  JavaPlugin. Вызов превращался в getSLF4JLogger()Lb;, и на
+                  сервере вылетало NoSuchMethodError при старте.
+                  Logger на сервере уже есть, дублировать его нельзя.
+                -->
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- Явно provided, чтобы shade никогда его не запекал. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>2.0.16</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>at.favre.lib</groupId>
+            <artifactId>bcrypt</artifactId>
+            <version>0.10.2</version>
+        </dependency>
+        <!--
+          Paper пишет «issued server command» через SLF4J/Log4j2, поэтому
+          фильтр логов собран на log4j-core. Зависимость provided: на сервере
+          log4j уже есть, вшивать вторую копию нельзя — они конфликтуют.
+        -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.24.3</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.45.3.0</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.11.0</version>
+                <configuration>
+                    <!--
+                      release, а не source/target: он не только ставит версию
+                      байт-кода, но и проверяет, что код не ссылается на API
+                      из более нового JDK. Иначе на машине с JDK 27 сборка
+                      проходит, а на сервере падает с
+                      "Unsupported class file major version".
+                    -->
+                    <release>${java.version}</release>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <relocations>
+                                <relocation>
+                                    <pattern>at.favre.lib</pattern>
+                                    <shadedPattern>pi6.f1xal.ru.libs.bcrypt</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.sqlite</pattern>
+                                    <shadedPattern>pi6.f1xal.ru.libs.sqlite</shadedPattern>
+                                </relocation>
+                            </relocations>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                    </excludes>
+                                </filter>
+                                <!--
+                                  sqlite-jdbc тянет за собой нативные библиотеки
+                                  под все платформы: ~12 МБ на Windows, Mac,
+                                  FreeBSD, Android, ppc64, s390x, riscv и musl.
+                                  Minecraft-серверу нужен ровно один:
+                                  Linux/x86_64. Без этого фильтра сборка весит
+                                  13 МБ вместо полутора.
+                                -->
+                                <filter>
+                                    <artifact>org.xerial:sqlite-jdbc</artifact>
+                                    <excludes>
+                                        <exclude>org/sqlite/native/Windows/**</exclude>
+                                        <exclude>org/sqlite/native/Mac/**</exclude>
+                                        <exclude>org/sqlite/native/FreeBSD/**</exclude>
+                                        <exclude>org/sqlite/native/Linux-Android/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/Android/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/arm/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/armv7/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/ppc64/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/ppc64le/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/s390x/**</exclude>
+                                        <exclude>org/sqlite/native/Linux/riscv64/**</exclude>
+                                        <exclude>org/sqlite/native/Linux-Musl/**</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+        <resources>
+            <!--
+              Фильтровать все ресурсы опасно: plugin.yml не должен
+              содержать ${project.version} — Bukkey/Bukkit читает его
+              дословно. Фильтруем только config.yml.
+            -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>plugin-packed.yml</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>config.yml</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
+</project>

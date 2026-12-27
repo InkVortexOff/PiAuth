@@ -1,0 +1,36 @@
+name: PiAuth
+version: 2.0.0
+main: pi6.f1xal.ru.PiAuth
+api-version: '26.2'
+author: f1xal
+description: Authentication plugin for Minecraft
+depend:
+  - PiLib
+
+commands:
+  piauth:
+    description: Main authentication command
+    usage: /<command> <action>
+    aliases: [auth]
+
+permissions:
+  piauth.use:
+    description: Use basic PiAuth commands
+    default: true
+  piauth.score:
+    description: View score and info
+    default: true
+  piauth.admin:
+    description: Admin commands
+    default: op
+  piauth.debug:
+    description: Debug mode access
+    default: op
+  piauth.*:
+    description: All PiAuth permissions
+    default: op
+    children:
+      piauth.use: true
+      piauth.score: true
+      piauth.admin: true
+      piauth.debug: true
